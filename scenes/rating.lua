@@ -17,6 +17,7 @@ function scene.load(args)
     scene.chart = args.chart
     scene.ratings = args.ratings
     scene.cover = Assets.GetCover((args.songData or {}).path or "")
+    scene.modifiers = args.modifiers
     scene.textScroll = 0
     scene.textScrollTimer = 2
     scene.textScrollDirection = -1
@@ -33,7 +34,7 @@ function scene.load(args)
     local id = spl[#spl]
 
     local savedRating = Save.Read("songs."..(args.scorePrefix or "")..id.."."..scene.difficulty)
-    local shouldSave = not Autoplay and not Showcase
+    local shouldSave = not Autoplay and not Showcase and ((scene.modifiers or {}).speed or 1) >= 1
     if savedRating then
         scene.newBest = not ((savedRating.accuracy or 0) > scene.accuracy or (savedRating.charge or 0) > scene.charge or (savedRating.overcharge or 0) > scene.overcharge)
         if not scene.newBest then
@@ -88,7 +89,7 @@ function scene.action(a)
         scene.chart:sort()
         scene.chart:recalculateCharge()
         scene.chart.time = SixteenthsToSeconds(-16,scene.chart.bpm)
-        SceneManager.Transition("scenes/game", {songData = scene.songData, difficulty = scene.difficulty, next = scene.next})
+        SceneManager.Transition("scenes/game", {songData = scene.songData, difficulty = scene.difficulty, next = scene.next, modifiers = scene.modifiers})
     end
     if a == "back" then
         SceneManager.Transition("scenes/songselect")
@@ -193,7 +194,6 @@ function scene.draw()
     local rankText = Localize("score_rank")
     DrawText(rankText, 424, 160, 176, "center")
     if scene.fullOvercharge then
-        -- local foText = "FULL OVERCHARGE"
         local foText = Localize("score_max")
         for i = 1, utf8.len(foText) do
             local chunkColor = (math.floor(-love.timer.getTime()*#OverchargeColors)+i-1)%#OverchargeColors
@@ -202,29 +202,33 @@ function scene.draw()
         end
         love.graphics.setColor(TerminalColors[ColorID.WHITE])
     elseif scene.fullCombo then
-        -- local fcText = "FULL COMBO"
         local fcText = Localize("score_fc")
         love.graphics.setColor(TerminalColors[ColorID.MAGENTA])
         DrawText(fcText, 424, 320, 176, "center")
         love.graphics.setColor(TerminalColors[ColorID.WHITE])
     elseif scene.charge < scene.chargeGate*ChargeYield then
-        -- local uvText = "UNDERVOLTED..."
         local uvText = Localize("score_fail")
         love.graphics.setColor(TerminalColors[ColorID.RED])
         DrawText(uvText, 424, 320, 176, "center")
         love.graphics.setColor(TerminalColors[ColorID.WHITE])
     end
 
+    local speed = ((scene.modifiers or {}).speed or 1) ~= 1
+    local numBoxes = ((Autoplay or (scene.newBest and not speed)) and 1 or 0) + (speed and 1 or 0)
+    local w = (Autoplay and Font:getWidth(Localize(Showcase and "game_showcase" or "game_autoplay")) or ((scene.newBest and not speed) and Font:getWidth(Localize("results_new_record")) or 0))
+    w = w + (speed and (Font:getWidth(Localize("results_speed", ((scene.modifiers or {}).speed or 1)))) or 0)
+    w = w + (numBoxes-1)*32
+    local bx = (640-w)/2
     if Autoplay then
         love.graphics.setColor(TerminalColors[ColorID.WHITE])
-        -- DrawBoxHalfWidth(32,22,14,1)
         local autoText = Localize(Showcase and "game_showcase" or "game_autoplay")
-        DrawBoxHalfWidth(((640-Font:getWidth(autoText))/2-16)/8,22,Font:getWidth(autoText)/8+2,1)
-        DrawText(autoText, 0, 368, 640, "center")
-    elseif scene.newBest then
+        DrawBoxHalfWidth((bx-16)/8,22,Font:getWidth(autoText)/8+2,1)
+        DrawText(autoText, bx, 368)
+        bx = bx + Font:getWidth(autoText)+32
+    elseif scene.newBest and not speed then
         love.graphics.setColor(TerminalColors[ColorID.WHITE])
         local nrText = Localize("results_new_record")
-        local x = (640-Font:getWidth(nrText))/2
+        local x = bx
         DrawBoxHalfWidth((x-16)/8,22,Font:getWidth(nrText)/8+2,1)
         for i = 1, #nrText do
             local chunkColor = (math.floor(-love.timer.getTime()*#OverchargeColors)+i-1)%#OverchargeColors
@@ -234,6 +238,13 @@ function scene.draw()
             x = x + Font:getWidth(c)
         end
         love.graphics.setColor(TerminalColors[ColorID.WHITE])
+        bx = bx + Font:getWidth(nrText)+32
+    end
+    if speed then
+        love.graphics.setColor(TerminalColors[ColorID.WHITE])
+        local speedText = Localize("results_speed", ((scene.modifiers or {}).speed or 1))
+        DrawBoxHalfWidth((bx-16)/8,22,Font:getWidth(speedText)/8+2,1)
+        DrawText(speedText, bx, 368)
     end
 
     DrawBoxHalfWidth(14, 6, 50, 1)

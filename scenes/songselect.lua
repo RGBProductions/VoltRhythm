@@ -211,6 +211,9 @@ function scene.load(args)
         SongSelectOvervoltMode = false
     end
 
+    SongSelectAutoplayOption = SongSelectAutoplayOption or 0
+    SongSelectSongSpeed = SongSelectSongSpeed or 1
+
     SongSelectCampaign = args.campaign or SongSelectCampaign or "mainline"
 
     scene.disk = SongDisk.Disks[SongSelectCampaign]
@@ -225,6 +228,9 @@ function scene.load(args)
     scene.invalidScoresFound = {}
     scene.invalidScores = {}
     scene.invalidChartsText = ""
+
+    scene.select = false
+    scene.selectAnim = Easer:new(0)
 
     for _,song in ipairs(scene.disk.allSongs) do
         song.unlocks = {}
@@ -338,9 +344,82 @@ function scene.action(a)
             versionWarning = nil
             return
         end
+        if scene.select then
+            scene.select = false
+            scene.selectAnim:start(0, "outQuint", 0.5)
+            return
+        end
         if preview then preview:stop() end
         SceneManager.Transition("scenes/" .. scene.source)
     end
+
+    if scene.select then
+        if a == "left" then
+            if scene.select == 0 and scene.selected then
+                if scene.selected.songData then
+                    local diff = table.index(scene.selected.difficulties, SongDifficultyOrder[SongSelectDifficulty])
+                    diff = (diff - 2) % #scene.selected.difficulties +1
+                    SongSelectDifficulty = table.index(SongDifficultyOrder, scene.selected.difficulties[diff])
+                end
+                SongSelectDifficultyView:start(SongSelectDifficulty, "outExpo", 0.3)
+                if sortMethods[SongSelectSortMethod][3] then SongSelectSortSongs(sortMethods[SongSelectSortMethod]) end
+            end
+            if scene.select == 1 then
+                SongSelectAutoplayOption = (SongSelectAutoplayOption - 1) % 3
+            end
+            if scene.select == 2 then
+                Save.Write("scroll_speed", math.max(10, Save.Read("scroll_speed") - 5))
+            end
+            if scene.select == 3 then
+                SongSelectSongSpeed = math.max(0.25, SongSelectSongSpeed - 0.25)
+            end
+        end
+        if a == "right" then
+            if scene.select == 0 and scene.selected then
+                if scene.selected.songData then
+                    local diff = table.index(scene.selected.difficulties, SongDifficultyOrder[SongSelectDifficulty])
+                    diff = diff % #scene.selected.difficulties + 1
+                    SongSelectDifficulty = table.index(SongDifficultyOrder, scene.selected.difficulties[diff])
+                end
+                SongSelectDifficultyView:start(SongSelectDifficulty, "outExpo", 0.3)
+                if sortMethods[SongSelectSortMethod][3] then SongSelectSortSongs(sortMethods[SongSelectSortMethod]) end
+            end
+            if scene.select == 1 then
+                SongSelectAutoplayOption = (SongSelectAutoplayOption + 1) % 3
+            end
+            if scene.select == 2 then
+                Save.Write("scroll_speed", math.min(50, Save.Read("scroll_speed") + 5))
+            end
+            if scene.select == 3 then
+                SongSelectSongSpeed = math.min(3, SongSelectSongSpeed + 0.25)
+            end
+        end
+        if a == "up" then
+            scene.select = (scene.select - 1) % 4
+        end
+        if a == "down" then
+            scene.select = (scene.select + 1) % 4
+        end
+        if a == "confirm" then
+            ---@type SongData
+            local data = scene.selected.songData
+            local diff = SongDifficultyOrder[SongSelectDifficulty]
+            if not data:hasLevel(diff) then return end
+            if not scene.selected.unlocks[diff].passed then return end
+            local chart = data:loadChart(diff)
+            if chart ~= nil and (chart.isOld or chart.isNew or chart.version.name ~= Version.name) and not versionWarning then
+                versionWarning = {old = chart.isOld, new = chart.isNew, client = chart.version.name ~= Version.name, version = chart.version}
+            else
+                versionWarning = nil
+                if preview then preview:stop() end
+                Autoplay = SongSelectAutoplayOption >= 1
+                Showcase = SongSelectAutoplayOption >= 2
+                SceneManager.Transition("scenes/" .. scene.destination, {songData = data, difficulty = diff, scorePrefix = scene.selected.scorePrefix, modifiers = {speed = SongSelectSongSpeed}})
+            end
+        end
+        return
+    end
+
     local set = SongSelectOvervoltMode and scene.sortedOvervolt or scene.sortedNormal
     if a == "right" then
         local lastDiff = SongSelectDifficulty
@@ -387,21 +466,8 @@ function scene.action(a)
         end
     end
     if a == "confirm" and scene.selected then
-        ---@type SongData
-        local data = scene.selected.songData
-        local diff = SongDifficultyOrder[SongSelectDifficulty]
-        if not data:hasLevel(diff) then return end
-        if not scene.selected.unlocks[diff].passed then return end
-        local chart = data:loadChart(diff)
-        if chart ~= nil and (chart.isOld or chart.isNew or chart.version.name ~= Version.name) and not versionWarning then
-            versionWarning = {old = chart.isOld, new = chart.isNew, client = chart.version.name ~= Version.name, version = chart.version}
-        else
-            versionWarning = nil
-            if preview then preview:stop() end
-            Autoplay = love.keyboard.isDown("lshift")
-            Showcase = Autoplay and love.keyboard.isDown("lctrl")
-            SceneManager.Transition("scenes/" .. scene.destination, {songData = data, difficulty = diff, scorePrefix = scene.selected.scorePrefix})
-        end
+        scene.select = 0
+        scene.selectAnim:start(1, "outQuint", 0.5)
     end
     if a == "show_more" then
         scene.showMore = not scene.showMore
@@ -411,6 +477,7 @@ end
 function scene.update(dt)
     SongSelectOffsetView:update(dt)
     SongSelectDifficultyView:update(dt)
+    scene.selectAnim:update(dt)
     sortDisplayTime = sortDisplayTime - dt
     askToDeleteInvalidTime = askToDeleteInvalidTime + dt
 end
@@ -429,7 +496,17 @@ function scene.draw()
     local function drawSong(song)
         local pos = song.position * 128
         local x = 320 + pos - SongSelectOffsetView:get()
+        local y = 280
+
+        if song == scene.selected then
+            x = x + scene.selectAnim:get()*176
+            y = y - scene.selectAnim:get()*64
+        else
+            y = y + scene.selectAnim:get()*128
+        end
+
         if x < -64 or x >= 704 then return end
+        if y >= 376 then return end
 
         local offset = math.max(-1, math.min(1, (pos - SongSelectOffsetView:get())/128))
         local s = 1-(math.abs(offset)*0.25)
@@ -456,7 +533,7 @@ function scene.draw()
                 for X = -0.5, 5.5 do
                     local color = TerminalColors[OverchargeColors[(math.floor(love.timer.getTime()*6 + (Y-X))%#OverchargeColors)+1]]
                     love.graphics.setColor(color)
-                    DrawText("██", x-48*s+X*16*s, 280-48*s+Y*16*s, nil, nil, nil, 0, s, s)
+                    DrawText("██", x-48*s+X*16*s, y-48*s+Y*16*s, nil, nil, nil, 0, s, s)
                 end
             end
         end
@@ -467,22 +544,28 @@ function scene.draw()
             love.graphics.setColor(1*b,1*b,1*b)
         end
         song.cover = Assets.GetCover((song.songData or {}).path, (song.songData or {}).coverAnimSpeed)
-        love.graphics.draw(((song.lock or {}).hideUntilUnlocked and not song.unlocks[targetDiff].passed) and hiddenCover or song.cover, x, 280, 0, s*96/song.cover:getWidth(), s*96/song.cover:getHeight(), song.cover:getWidth()/2, song.cover:getHeight()/2)
+        love.graphics.draw(((song.lock or {}).hideUntilUnlocked and not song.unlocks[targetDiff].passed) and hiddenCover or song.cover, x, y, 0, s*96/song.cover:getWidth(), s*96/song.cover:getHeight(), song.cover:getWidth()/2, song.cover:getHeight()/2)
         love.graphics.setColor(1,1,1)
 
         if not song.unlocks[targetDiff].passed then
-            love.graphics.draw(lockImage, x, 280, 0, s, s, 48, 48)
+            love.graphics.draw(lockImage, x, y, 0, s, s, 48, 48)
         end
     end
 
     love.graphics.setColor(1,1,1)
 
-    DrawBoxHalfWidth(2, 1, 74, 3)
-    love.graphics.draw(songselectText, 320, 32, 0, 2, 2, songselectText:getWidth()/2, 0)
+    for i,song in ipairs(set) do
+        drawSong(song)
+    end
 
     local nosongs = #set <= 0
 
-    DrawBoxHalfWidth(2, 6, 74, 6)
+    if nosongs then
+        DrawText(Localize("songselect_nosongs"), 0, 272, 640, "center")
+    end
+
+    local infoY = -scene.selectAnim:get()*128
+    DrawBoxHalfWidth(2, 6 + infoY/16, 74, 6)
     local selected = scene.selected or {difficulties = {}, scorePrefix = "", identifier = "", unlocks = {}}
     local songdata = selected.songData or {}
     local difficulty = SongSelectOvervoltMode and (table.index(SongDifficultyOrder, selected.difficulties[#selected.difficulties]) or 5) or SongSelectDifficulty
@@ -492,7 +575,7 @@ function scene.draw()
     local unlocked = lock.passed
     if not unlocked then
         local numReqs = #(lock.conditions or {})
-        local y = 152-((numReqs-1)*16)/2
+        local y = 152-((numReqs-1)*16)/2+infoY
         for i,condition in ipairs(lock.conditions or {}) do
             love.graphics.setColor(TerminalColors[ColorID.WHITE])
             if condition.passed then
@@ -502,51 +585,51 @@ function scene.draw()
         end
         love.graphics.setColor(TerminalColors[ColorID.WHITE])
     elseif not savedRating then
-        DrawText(Localize("songselect_nodata"), 0, 152, 640, "center")
+        DrawText(Localize("songselect_nodata"), 0, 152+infoY, 640, "center")
     else
-        DrawText(Localize("score_bestrank"), 0, 112, 640, "center")
+        DrawText(Localize("score_bestrank"), 0, 112+infoY, 640, "center")
 
         local ratingImage = Ranks[savedRating.rank].image
-        love.graphics.draw(ratingImage, 320, 160, 0, 2, 2, ratingImage:getWidth()/2, ratingImage:getHeight()/2)
-        if savedRating.plus then love.graphics.draw(Plus, 320, 160, 0, 2, 2, Plus:getWidth()/2, Plus:getHeight()/2) end
+        love.graphics.draw(ratingImage, 320, 160+infoY, 0, 2, 2, ratingImage:getWidth()/2, ratingImage:getHeight()/2)
+        if savedRating.plus then love.graphics.draw(Plus, 320, 160+infoY, 0, 2, 2, Plus:getWidth()/2, Plus:getHeight()/2) end
 
         if savedRating.fullOvercharge then
             local foText = Localize("score_max")
             for i = 1, utf8.len(foText) do
                 local chunkColor = (math.floor(-love.timer.getTime()*#OverchargeColors)+i-1)%#OverchargeColors
                 love.graphics.setColor(TerminalColors[OverchargeColors[chunkColor+1]])
-                DrawText(utf8.sub(foText,i,i), 320-Font:getWidth(foText)/2+Font:getWidth(utf8.sub(foText,1,i-1)), 192)
+                DrawText(utf8.sub(foText,i,i), 320-Font:getWidth(foText)/2+Font:getWidth(utf8.sub(foText,1,i-1)), 192+infoY)
             end
             love.graphics.setColor(TerminalColors[ColorID.WHITE])
         elseif savedRating.fullCombo then
             -- local fcText = "FULL COMBO"
             local fcText = Localize("score_fc")
             love.graphics.setColor(TerminalColors[ColorID.MAGENTA])
-            DrawText(fcText, 0, 192, 640, "center")
+            DrawText(fcText, 0, 192+infoY, 640, "center")
             love.graphics.setColor(TerminalColors[ColorID.WHITE])
         end
 
         if not scene.showMore then
             for i,rating in ipairs(NoteRatings) do
-                local x,y = 320+96, 96+(i)*16
+                local x,y = 320+96, 96+(i)*16+infoY
                 local countString = tostring(savedRating.ratings[i])
                 NoteRatings[i].draw(x,y,false)
                 love.graphics.setColor(TerminalColors[ColorID.WHITE])
                 DrawText(countString, x+8*(20-#(countString)), y)
             end
             -- DrawText("CHARGE: " .. (savedRating.charge or 0) .. " + " .. (savedRating.overcharge or 0) .. "¤", 48, 128)
-            DrawText(Localize("score_charge"), 64, 128-16)
-            DrawText(Localize("score_overcharge"), 64, 144-16)
-            DrawText(Localize("score_xcharge"), 64, 160-16)
-            DrawText(Localize("score_acc"), 64, 176-16)
+            DrawText(Localize("score_charge"), 64, 128-16+infoY)
+            DrawText(Localize("score_overcharge"), 64, 144-16+infoY)
+            DrawText(Localize("score_xcharge"), 64, 160-16+infoY)
+            DrawText(Localize("score_acc"), 64, 176-16+infoY)
             
             local c = math.floor((savedRating.charge or 0)*ChargeValues[SongDifficultyOrder[difficulty]].charge)
             local o = math.floor((savedRating.overcharge or 0)*ChargeValues[SongDifficultyOrder[difficulty]].charge)
             local x = math.floor(((savedRating.charge or 0) + (savedRating.overcharge or 0))/ChargeYield*XChargeYield*ChargeValues[SongDifficultyOrder[difficulty]].xcharge)
-            DrawText(c .. "¤", 64+8*(19-#tostring(c)), 128-16)
-            DrawText("+" .. o .. "¤", 64+8*(19-#("+" .. tostring(o))), 144-16)
-            DrawText(x .. "¤", 64+8*(19-#tostring(x)), 160-16)
-            DrawText(math.floor((savedRating.accuracy or 0)*100*100)/100 .. "%", 64+8*(19-#tostring(math.floor((savedRating.accuracy or 0)*100*100)/100)), 176-16)
+            DrawText(c .. "¤", 64+8*(19-#tostring(c)), 128-16+infoY)
+            DrawText("+" .. o .. "¤", 64+8*(19-#("+" .. tostring(o))), 144-16+infoY)
+            DrawText(x .. "¤", 64+8*(19-#tostring(x)), 160-16+infoY)
+            DrawText(math.floor((savedRating.accuracy or 0)*100*100)/100 .. "%", 64+8*(19-#tostring(math.floor((savedRating.accuracy or 0)*100*100)/100)), 176-16+infoY)
         else
             local ratings = {}
             for _,diff in ipairs(selected.difficulties) do
@@ -560,31 +643,106 @@ function scene.draw()
             end
             c,o,x = math.floor(c),math.floor(o),math.floor(x)
 
-            DrawText(Localize("score_charge_total"), 320+88, 128-16)
-            DrawText(Localize("score_overcharge_total"), 320+88, 144-16)
-            DrawText(Localize("score_xcharge_total"), 320+88, 160-16)
+            DrawText(Localize("score_charge_total"), 320+88, 128-16+infoY)
+            DrawText(Localize("score_overcharge_total"), 320+88, 144-16+infoY)
+            DrawText(Localize("score_xcharge_total"), 320+88, 160-16+infoY)
             
-            DrawText(c .. "¤", 320+80+8*(22-#tostring(c)), 128-16)
-            DrawText("+" .. o .. "¤", 320+80+8*(22-#("+" .. tostring(o))), 144-16)
-            DrawText(x .. "¤", 320+80+8*(22-#tostring(x)), 160-16)
+            DrawText(c .. "¤", 320+80+8*(22-#tostring(c)), 128-16+infoY)
+            DrawText("+" .. o .. "¤", 320+80+8*(22-#("+" .. tostring(o))), 144-16+infoY)
+            DrawText(x .. "¤", 320+80+8*(22-#tostring(x)), 160-16+infoY)
 
             local pc = math.floor((savedRating.charge or 0))
             local po = math.floor((savedRating.overcharge or 0))
             local px = math.floor(((savedRating.charge or 0) + (savedRating.overcharge or 0))/ChargeYield*XChargeYield)
 
-            DrawText(Localize("score_charge_raw"), 64-8, 128-16)
-            DrawText(Localize("score_overcharge_raw"), 64-8, 144-16)
-            DrawText(Localize("score_xcharge_raw"), 64-8, 160-16)
-            DrawText(Localize("score_acc_raw"), 64-8, 176-16)
+            DrawText(Localize("score_charge_raw"), 64-8, 128-16+infoY)
+            DrawText(Localize("score_overcharge_raw"), 64-8, 144-16+infoY)
+            DrawText(Localize("score_xcharge_raw"), 64-8, 160-16+infoY)
+            DrawText(Localize("score_acc_raw"), 64-8, 176-16+infoY)
             
-            DrawText(pc .. "¤", 64+8*(20-#tostring(pc)), 128-16)
-            DrawText("+" .. po .. "¤", 64+8*(20-#("+" .. tostring(po))), 144-16)
-            DrawText(px .. "¤", 64+8*(20-#tostring(px)), 160-16)
-            DrawText(math.floor((savedRating.accuracy or 0)*100*100)/100 .. "%", 64+8*(20-#tostring(math.floor((savedRating.accuracy or 0)*100*100)/100)), 176-16)
+            DrawText(pc .. "¤", 64+8*(20-#tostring(pc)), 128-16+infoY)
+            DrawText("+" .. po .. "¤", 64+8*(20-#("+" .. tostring(po))), 144-16+infoY)
+            DrawText(px .. "¤", 64+8*(20-#tostring(px)), 160-16+infoY)
+            DrawText(math.floor((savedRating.accuracy or 0)*100*100)/100 .. "%", 64+8*(20-#tostring(math.floor((savedRating.accuracy or 0)*100*100)/100)), 176-16+infoY)
         end
 
-        DrawText(Localize(scene.showMore and "nav_chart" or "nav_overall", KeyLabel(binds.show_more)), 64, 192, 160, "center")
+        DrawText(Localize(scene.showMore and "nav_chart" or "nav_overall", KeyLabel(binds.show_more)), 64, 192+infoY, 160, "center")
     end
+
+    if scene.select then
+        local x,y = scene.selectAnim:get()*48 - 40,7
+        DrawBoxHalfWidth(x, y, 40, 11)
+        DrawText(Localize("songselect_configure"), x*8+8, y*16+16, 320, "center")
+        DrawText(Localize("nav_play", KeyLabel(binds.confirm)), x*8+8, y*16+176, 320, "center")
+        
+        local diff = SongDifficultyOrder[SongSelectDifficulty]
+        local level = 0
+        if selected.songData then
+            level = selected.songData:getLevelDisplay(diff)
+        end
+
+        local ss = Save.Read("scroll_speed")
+
+        local texts = {
+            Localize("config_difficulty"),
+            Localize("config_autoplay"),
+            Localize("config_scroll_speed"),
+            Localize("config_song_speed")
+        }
+
+        local autoplays = {
+            Localize("config_autoplay_off"),
+            Localize("config_autoplay_on"),
+            Localize("config_autoplay_showcase")
+        }
+
+        local hasEffects = false
+        if scene.selected and scene.selected.songData then
+            hasEffects = #((scene.selected.songData:loadChart(diff or "easy") or {}).effects or {}) ~= 0
+        end
+
+        local vals = {
+            (hasEffects and "✨ " or "") .. Localize("difficulty_"..diff) .. (level and (" " .. tostring(level)) or ""),
+            autoplays[SongSelectAutoplayOption+1],
+            tostring(ss),
+            tostring(SongSelectSongSpeed) .. "x"
+        }
+
+        love.graphics.setColor(TerminalColors[scene.select == 0 and ColorID.LIGHT_BLUE or ColorID.WHITE])
+        DrawText(texts[1], x*8+32, y*16+48, 304, "left")
+        love.graphics.setColor(TerminalColors[ColorID.WHITE])
+        PrintDifficulty(x*8+304, y*16+48, diff, level, "right")
+        if hasEffects then
+            DrawText("✨", x*8+304-Font:getWidth(vals[1]), y*16+48)
+        end
+
+        love.graphics.setColor(TerminalColors[scene.select == 1 and ColorID.LIGHT_BLUE or ColorID.WHITE])
+        DrawText(texts[2], x*8+32, y*16+80, 304, "left")
+        love.graphics.setColor(TerminalColors[ColorID.WHITE])
+        DrawText(vals[2], x*8, y*16+80, 304, "right")
+
+        love.graphics.setColor(TerminalColors[scene.select == 2 and ColorID.LIGHT_BLUE or ColorID.WHITE])
+        DrawText(texts[3], x*8+32, y*16+112, 304, "left")
+        love.graphics.setColor(TerminalColors[ColorID.WHITE])
+        DrawText(vals[3], x*8, y*16+112, 304, "right")
+
+        love.graphics.setColor(TerminalColors[scene.select == 3 and ColorID.LIGHT_BLUE or ColorID.WHITE])
+        DrawText(texts[4], x*8+32, y*16+144, 304, "left")
+        love.graphics.setColor(TerminalColors[ColorID.WHITE])
+        DrawText(vals[4], x*8, y*16+144, 304, "right")
+
+        if scene.select ~= 0 or (scene.selected and #scene.selected.difficulties > 1) then
+            if (scene.select ~= 2 and scene.select ~= 3) or (scene.select == 2 and ss > 10) or (scene.select == 3 and SongSelectSongSpeed > 0.25) then
+                DrawText("◁", x*8+312-Font:getWidth(vals[scene.select+1])-24, y*16+48+scene.select*32)
+            end
+            if (scene.select ~= 2 and scene.select ~= 3) or (scene.select == 2 and ss < 50) or (scene.select == 3 and SongSelectSongSpeed < 3) then
+                DrawText("▷", x*8+312, y*16+48+scene.select*32)
+            end
+        end
+    end
+
+    DrawBoxHalfWidth(2, 1, 74, 3)
+    love.graphics.draw(songselectText, 320, 32, 0, 2, 2, songselectText:getWidth()/2, 0)
 
     DrawBoxHalfWidth(2, 21, 74, 3)
     love.graphics.setColor(TerminalColors[ColorID.WHITE])
@@ -637,16 +795,16 @@ function scene.draw()
             end
         end
         love.graphics.setColor(TerminalColors[ColorID.WHITE])
-        if #selected.difficulties > 1 then DrawText("🡙", 600, 368) end
+        if #selected.difficulties > 1 and not scene.select then DrawText("🡙", 600, 368) end
     end
 
     love.graphics.setColor(TerminalColors[ColorID.WHITE])
-    DrawText(Localize("nav_exit", KeyLabel(binds.back)), 32, 416, 576, "left")
+    DrawText(Localize(scene.select and "nav_back" or "nav_exit", KeyLabel(binds.back)), 32, 416, 576, "left")
     local canPlay = unlocked and (selected.songData and selected.songData:loadChart(SongDifficultyOrder[difficulty]) ~= nil)
     if not canPlay then
         love.graphics.setColor(TerminalColors[ColorID.DARK_GRAY])
     end
-    DrawText(Localize("nav_play", KeyLabel(binds.confirm)), 32, 416, 576, "right")
+    DrawText(Localize(scene.select and "nav_play" or "nav_select", KeyLabel(binds.confirm)), 32, 416, 576, "right")
     love.graphics.setColor(TerminalColors[ColorID.WHITE])
     if SongSelectHasOvervolt and SongSelectHasNormal then
         if SongSelectOvervoltMode then
@@ -660,14 +818,6 @@ function scene.draw()
         if SongSelectOvervoltMode or SongSelectOvervoltUnlocked then
             DrawText(Localize("songselect_overvolt", KeyLabel(binds.overvolt)), 32, 432, 576, "center")
         end
-    end
-
-    for i,song in ipairs(set) do
-        drawSong(song)
-    end
-
-    if nosongs then
-        DrawText(Localize("songselect_nosongs"), 0, 272, 640, "center")
     end
 
     if sortDisplayTime > 0 then

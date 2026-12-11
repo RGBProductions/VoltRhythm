@@ -315,7 +315,7 @@ function Restart()
     if scene.preventRestart then return end
     if scene.song then scene.song:stop() end
     scene.chart:resetAllNotes()
-    SceneManager.Transition("scenes/game", {songData = scene.songData, scorePrefix = scene.scorePrefix, difficulty = scene.difficulty, isEditor = scene.isEditor, forced = scene.forced, chargeGate = scene.chargeGate, startTime = scene.startTime, from = scene.from, next = scene.next})
+    SceneManager.Transition("scenes/game", {songData = scene.songData, scorePrefix = scene.scorePrefix, difficulty = scene.difficulty, isEditor = scene.isEditor, forced = scene.forced, chargeGate = scene.chargeGate, startTime = scene.startTime, from = scene.from, next = scene.next, modifiers = scene.modifiers})
 end
 
 function Exit()
@@ -678,7 +678,7 @@ function scene.update(dt)
                         -- if love.keyboard.isDown((Keybinds[scene.chart.lanes] or Keybinds[8])[note.lane+1]) or (Autoplay or TempAutoplay) then
                         if Input.Held[note.lane+1] or (Autoplay or TempAutoplay) then
                             local lastHeldFor = note.heldFor or 0
-                            note.heldFor = math.min(note.length, lastHeldFor + dt)
+                            note.heldFor = math.min(note.length, lastHeldFor + dt*EffectTimescale)
                             Charge = Charge + (note.heldFor-lastHeldFor)
                             if (lastBeatCount % 0.5) > (scene.beatCount % 0.5) and scene.holdParticles then
                                 local x = (80-(scene.chart.lanes*4-1))/2 - 1+(note.lane)*4 + 1
@@ -806,7 +806,7 @@ function scene.update(dt)
                     Charge = 0
                     SceneManager.Transition("scenes/neditor", {songData = scene.songData, scorePrefix = scene.scorePrefix, difficulty = scene.difficulty})
                 else
-                    SceneManager.Transition("scenes/rating", {chart = scene.chart, songData = scene.songData, scorePrefix = scene.scorePrefix, difficulty = scene.difficulty, offset = HitOffset/RealHits, ratings = RatingCounts, accuracy = Accuracy/math.max(Hits,1), charge = (Charge*100)/scene.chart.totalCharge, chargeGate = scene.chargeGate, fullCombo = ComboBreaks == 0, fullOvercharge = FullOvercharge, next = scene.next})
+                    SceneManager.Transition("scenes/rating", {chart = scene.chart, songData = scene.songData, scorePrefix = scene.scorePrefix, difficulty = scene.difficulty, offset = HitOffset/RealHits, ratings = RatingCounts, accuracy = Accuracy/math.max(Hits,1), charge = (Charge*100)/scene.chart.totalCharge, chargeGate = scene.chargeGate, fullCombo = ComboBreaks == 0, fullOvercharge = FullOvercharge, next = scene.next, modifiers = scene.modifiers})
                 end
             end
         end
