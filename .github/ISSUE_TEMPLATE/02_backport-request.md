@@ -11,5 +11,5 @@ assignees: ''
 ...
 
 **Please run through this checklist before submitting your request!**
-- [ ] I have verified that the feature only exists on the latest **major** version of the game
+- [ ] I have verified that the feature **only** exists on the latest **major** version of the game
 - [ ] I have verified that this backport has not been previously suggested
