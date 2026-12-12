@@ -521,6 +521,24 @@ local root = {
                     run = function()
                         SceneManager.Transition("scenes/border")
                     end
+                },
+                {
+                    label = "NOTE SKIN",
+                    type = "number",
+                    min = 1,
+                    max = #NoteFontOptions,
+                    step = 1,
+                    noFineStep = true,
+                    text = function(value)
+                        return NoteFontOptions[value]:upper():gsub("_", " ")
+                    end,
+                    read = function()
+                        return table.index(NoteFontOptions, Save.Read("note_skin")) or 1
+                    end,
+                    write = function(value)
+                        Save.Write("note_skin", NoteFontOptions[value])
+                        NoteFont = NoteFonts[NoteFontOptions[value]]
+                    end
                 }
             }
         }
