@@ -281,7 +281,8 @@ SystemSettings = {
         scanlines = 0.5,
         chromatic_aberration = 1,
         bloom = 1,
-        saturation = 1
+        saturation = 1,
+        zoom_blur = 1
     }
 }
 
@@ -334,6 +335,11 @@ BloomStrengthModifier = 1
 BloomStrengthModifierTarget = 1
 BloomStrengthModifierSmoothing = 0
 
+ZoomBlurStrength = 1
+ZoomBlurStrengthModifier = 0
+ZoomBlurStrengthModifierTarget = 0
+ZoomBlurStrengthModifierSmoothing = 0
+
 NoteSpeedMods = {}
 ViewOffset = 0
 
@@ -384,6 +390,7 @@ MissTime = 0
 
 Autoplay = false
 Showcase = false
+TempAutoplay = false
 
 GamepadLastAxes = {}
 GamepadAxes = {}
@@ -705,6 +712,14 @@ function love.update(dt)
             BloomStrengthModifier = blend*(BloomStrengthModifier-BloomStrengthModifierTarget)+BloomStrengthModifierTarget
         end
     end
+    do
+        if ZoomBlurStrengthModifierSmoothing == 0 then
+            ZoomBlurStrengthModifier = ZoomBlurStrengthModifierTarget
+        else
+            local blend = math.pow(1/ZoomBlurStrengthModifierSmoothing,dt*EffectTimescale)
+            ZoomBlurStrengthModifier = blend*(ZoomBlurStrengthModifier-ZoomBlurStrengthModifierTarget)+ZoomBlurStrengthModifierTarget
+        end
+    end
     
     MissTime = math.max(0,MissTime - dt * 8 * EffectTimescale)
     
@@ -717,6 +732,9 @@ function love.update(dt)
     ScreenShader:send("saturation", SystemSettings.screen_effects.saturation)
 
     BloomShader:send("strength", SystemSettings.screen_effects.bloom*BloomStrengthModifier)
+    local zoomBlur = SystemSettings.screen_effects.zoom_blur*ZoomBlurStrengthModifier
+    BloomShader:send("enableZoomBlur", zoomBlur > 0)
+    BloomShader:send("zoomBlurStrength", zoomBlur/8)
 
     SceneManager.Update(dt)
     SceneManager.UpdateTransition(dt)

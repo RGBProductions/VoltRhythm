@@ -436,7 +436,7 @@ function scene.update(dt)
         end
     end
 
-    if not Autoplay then
+    if not (Autoplay or TempAutoplay) then
         for i = 1, 4 do
             if not lastHeld[i] and Input.Held[i] then
                 notePress(i)
@@ -459,7 +459,7 @@ function scene.update(dt)
                     i = num
                     break
                 end
-                if Autoplay then
+                if (Autoplay or TempAutoplay) then
                     if pos <= 0 then
                         local t = NoteTypes[note.type]
                         if not t.autoplayIgnores then
@@ -513,7 +513,7 @@ function scene.update(dt)
                                 else
                                     note.holding = true
                                 end
-                                if not Autoplay then PressAmounts[note.lane+1] = 1 end
+                                if not (Autoplay or TempAutoplay) then PressAmounts[note.lane+1] = 1 end
                             end
                         end
                     end
@@ -521,7 +521,7 @@ function scene.update(dt)
                 if note.holding and pos <= 0 then
                     if note.length > 0 then
                         -- if love.keyboard.isDown((Keybinds[scene.chart.lanes] or Keybinds[8])[note.lane+1]) or Autoplay then
-                        if Input.Held[note.lane+1] or Autoplay then
+                        if Input.Held[note.lane+1] or (Autoplay or TempAutoplay) then
                             local lastHeldFor = note.heldFor or 0
                             note.heldFor = math.min(note.length, lastHeldFor + dt)
                             Charge = Charge + (note.heldFor-lastHeldFor)
@@ -540,7 +540,7 @@ function scene.update(dt)
                                 end
                             end
                         end
-                        if Autoplay then
+                        if (Autoplay or TempAutoplay) then
                             PressAmounts[note.lane+1] = 32
                         end
                     end
@@ -581,7 +581,7 @@ function scene.update(dt)
                                 end
                             else
                                 -- if not love.keyboard.isDown((Keybinds[scene.chart.lanes] or Keybinds[8])[note.lane+1]) and not Autoplay then
-                                if not Input.Held[note.lane+1] and not Autoplay then
+                                if not Input.Held[note.lane+1] and not (Autoplay or TempAutoplay) then
                                     if pos <= -0.25-(note.length-0.4) then
                                         if note.heldFor == 0 or not note.heldFor then
                                             MissTime = 1
@@ -752,7 +752,7 @@ function scene.update(dt)
     end
 
     for i = 1, scene.chart.lanes do
-        PressAmounts[i] = math.max(0, math.min(Autoplay and math.huge or 1, (PressAmounts[i] or 0) + dt*8*((Input.Held[i] and not Autoplay) and 1/dt or -1/dt)))
+        PressAmounts[i] = math.max(0, math.min((Autoplay or TempAutoplay) and math.huge or 1, (PressAmounts[i] or 0) + dt*8*((Input.Held[i] and not (Autoplay or TempAutoplay)) and 1/dt or -1/dt)))
         HitAmounts[i] = math.max(0, math.min(1, (HitAmounts[i] or 0) - dt*8))
     end
     if scene.background and scene.background.update then
@@ -817,7 +817,7 @@ function scene.draw()
     end
     -- love.graphics.print(tostring(level), ((80-(utf8.len(fullText)+4))/2 + 2 + utf8.len(scene.songData.name .. " - " .. difficultyName .. " "))*8, 2*16)
 
-    if Autoplay then love.graphics.print("┬──────────┬\n│ ".. (Showcase and "SHOWCASE" or "AUTOPLAY") .. " │\n┴──────────┴", 34*8, 21*16) end
+    if (Autoplay or TempAutoplay) then love.graphics.print("┬──────────┬\n│ ".. (Showcase and "SHOWCASE" or "AUTOPLAY") .. " │\n┴──────────┴", 34*8, 21*16) end
 
     if not ShowReducedInfo then
         local acc = math.floor(Accuracy/math.max(Hits,1)*100)

@@ -496,6 +496,28 @@ EffectTypes = {
             end
         end
     },
+    zoom_blur = {
+        readable = "ZOOM BLUR",
+        apply = function(self)
+            ZoomBlurStrengthModifierTarget = self.data.strength
+            ZoomBlurStrengthModifierSmoothing = self.data.smoothing or 0
+            if (self.data.smoothing or 0) == 0 then
+                ZoomBlurStrengthModifier = ZoomBlurStrengthModifierTarget
+            end
+        end,
+        editor = function(self,container)
+            local strengthIn = DialogInput:new(0,0,container.width,16,"STRENGTH",5)
+            local smoothingIn = DialogInput:new(0,32,container.width,16,"SMOOTHING",5)
+            strengthIn.content = tostring(self.data.strength or "")
+            smoothingIn.content = tostring(self.data.smoothing or "")
+            table.insert(container.contents, strengthIn)
+            table.insert(container.contents, smoothingIn)
+            return function(effect)
+                effect.data.strength = tonumber(strengthIn.content) or effect.data.strength
+                effect.data.smoothing = tonumber(smoothingIn.content) or effect.data.smoothing
+            end
+        end
+    },
     wave = {
         readable = "NOTE WAVINESS",
         apply = function(self)
@@ -770,6 +792,20 @@ EffectTypes = {
                 for k,v in pairs(self.data) do
                     background[k] = v
                 end
+            end
+        end
+    },
+    autoplay = {
+        readable = "AUTOPLAY",
+        apply = function(self)
+            TempAutoplay = self.data.autoplay
+        end,
+        editor = function(self,container)
+            local autoIn = DialogToggle:new(0,0,container.width,16,"AUTOPLAY")
+            autoIn.active = self.data.autoplay
+            table.insert(container.contents, autoIn)
+            return function(effect)
+                effect.data.autoplay = autoIn.active or effect.data.autoplay
             end
         end
     }
