@@ -8,7 +8,7 @@ assignees: ''
 ---
 
 **Version**
-Game Version: v0.1.6-alpha
+Game Version: v0.1.7-alpha
 OS: ...
 
 - [ ] This issue occurs on main
