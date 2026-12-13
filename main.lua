@@ -811,7 +811,6 @@ function love.draw()
 
     if SystemSettings.enable_screen_effects then
         texture.blur(Final, Partial, Bloom, 8, true)
-        texture.blur(Final, Partial, Bloom, 8, true)
         love.graphics.setShader(BloomShader)
         BloomShader:send("blurred", Bloom)
     end
