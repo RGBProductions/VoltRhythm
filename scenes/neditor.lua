@@ -1033,10 +1033,10 @@ function scene.update(dt)
     end
     
     if love.keyboard.isDown("up") then
-        scene.chartTimeTemp = scene.chartTimeTemp + dt*(love.keyboard.isDown("lshift") and 4 or 1)*(love.keyboard.isDown("lctrl") and 8 or 1)
+        scene.chartTimeTemp = scene.chartTimeTemp + dt*((love.keyboard.isDown("lshift") or love.keyboard.isDown("rshift")) and 4 or 1)*((love.keyboard.isDown("lctrl") or love.keyboard.isDown("rctrl")) and 8 or 1)
     end
     if love.keyboard.isDown("down") then
-        scene.chartTimeTemp = scene.chartTimeTemp - dt*(love.keyboard.isDown("lshift") and 4 or 1)*(love.keyboard.isDown("lctrl") and 8 or 1)
+        scene.chartTimeTemp = scene.chartTimeTemp - dt*((love.keyboard.isDown("lshift") or love.keyboard.isDown("rshift")) and 4 or 1)*((love.keyboard.isDown("lctrl") or love.keyboard.isDown("rctrl")) and 8 or 1)
     end
 
     local source = Assets.Source((scene.chart or {}).song)
@@ -1249,7 +1249,7 @@ function scene.keypressed(k)
         end
         for _,note in ipairs(scene.clipboard) do
             local newNote = table.merge({}, note)
-            if love.keyboard.isDown("lshift") then
+            if love.keyboard.isDown("lshift") or love.keyboard.isDown("rshift") then
                 newNote.lane = note.lane - baseX + scene.lastNoteLane
                 newNote.time = note.time - baseY + scene.lastNoteTime
             end
@@ -1783,7 +1783,7 @@ function scene.mousepressed(x,y,b)
                 end
 
                 if not scene.selection.dragging then
-                    if not love.keyboard.isDown("lshift") then
+                    if not (love.keyboard.isDown("lshift") or love.keyboard.isDown("rshift")) then
                         scene.selectedNotes = {}
                     end
                     scene.selection.selecting = true

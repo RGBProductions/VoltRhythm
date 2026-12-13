@@ -372,7 +372,7 @@ function scene.update(dt)
         return
     end
 
-    EffectTimescale = PauseTimer > 0 and 0 or (Debug and love.keyboard.isDown("lshift") and 16 or (scene.modifiers.speed or 1))
+    EffectTimescale = PauseTimer > 0 and 0 or (Debug and (love.keyboard.isDown("lshift") or love.keyboard.isDown("rshift")) and 16 or (scene.modifiers.speed or 1))
     -- Update chart time and scroll chart
     local lastTime = scene.chart.time
     scene.chart.time = scene.chart.time + dt*EffectTimescale
