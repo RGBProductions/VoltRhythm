@@ -997,7 +997,7 @@ function scene.load(args)
     love.keyboard.setTextInput(true)
     love.keyboard.setKeyRepeat(true)
 
-    if HasGamepad then
+    if BindDisplayMode == 1 then
         table.insert(scene.dialogs, 1, {
             title = "GAMEPAD NOT SUPPORTED",
             width = 16,

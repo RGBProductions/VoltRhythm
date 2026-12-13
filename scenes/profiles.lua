@@ -64,8 +64,8 @@ end
 
 function scene.draw()
     local binds = {
-        confirm = HasGamepad and Save.Read("keybinds.confirm")[2] or Save.Read("keybinds.confirm")[1],
-        edit = HasGamepad and Save.Read("keybinds.edit_profile")[2] or Save.Read("keybinds.edit_profile")[1]
+        confirm = BindDisplayMode == 1 and Save.Read("keybinds.confirm")[2] or Save.Read("keybinds.confirm")[1],
+        edit = BindDisplayMode == 1 and Save.Read("keybinds.edit_profile")[2] or Save.Read("keybinds.edit_profile")[1]
     }
 
     local pos = 14-ProfilesView*6

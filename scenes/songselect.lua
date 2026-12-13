@@ -411,10 +411,10 @@ local songselectText = love.graphics.newImage("images/title/songselect.png")
 
 function scene.draw()
     local binds = {
-        back = HasGamepad and Save.Read("keybinds.back")[2] or Save.Read("keybinds.back")[1],
-        confirm = HasGamepad and Save.Read("keybinds.confirm")[2] or Save.Read("keybinds.confirm")[1],
-        show_more = HasGamepad and Save.Read("keybinds.show_more")[2] or Save.Read("keybinds.show_more")[1],
-        overvolt = HasGamepad and Save.Read("keybinds.overvolt")[2] or Save.Read("keybinds.overvolt")[1]
+        back = BindDisplayMode == 1 and Save.Read("keybinds.back")[2] or Save.Read("keybinds.back")[1],
+        confirm = BindDisplayMode == 1 and Save.Read("keybinds.confirm")[2] or Save.Read("keybinds.confirm")[1],
+        show_more = BindDisplayMode == 1 and Save.Read("keybinds.show_more")[2] or Save.Read("keybinds.show_more")[1],
+        overvolt = BindDisplayMode == 1 and Save.Read("keybinds.overvolt")[2] or Save.Read("keybinds.overvolt")[1]
     }
 
     local selected = scene.campaign.sections[SongSelectSelectedSection].songs[SongSelectSelectedSong]

@@ -103,10 +103,10 @@ end
 
 function scene.draw()
     local binds = {
-        back = HasGamepad and Save.Read("keybinds.back")[2] or Save.Read("keybinds.back")[1],
-        confirm = HasGamepad and Save.Read("keybinds.confirm")[2] or Save.Read("keybinds.confirm")[1],
-        show_more = HasGamepad and Save.Read("keybinds.show_more")[2] or Save.Read("keybinds.show_more")[1],
-        restart = HasGamepad and Save.Read("keybinds.restart")[2] or Save.Read("keybinds.restart")[1]
+        back = BindDisplayMode == 1 and Save.Read("keybinds.back")[2] or Save.Read("keybinds.back")[1],
+        confirm = BindDisplayMode == 1 and Save.Read("keybinds.confirm")[2] or Save.Read("keybinds.confirm")[1],
+        show_more = BindDisplayMode == 1 and Save.Read("keybinds.show_more")[2] or Save.Read("keybinds.show_more")[1],
+        restart = BindDisplayMode == 1 and Save.Read("keybinds.restart")[2] or Save.Read("keybinds.restart")[1]
     }
 
     love.graphics.setColor(TerminalColors[ColorID.WHITE])

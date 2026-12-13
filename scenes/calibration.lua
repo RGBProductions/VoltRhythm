@@ -59,14 +59,14 @@ end
 
 function scene.draw()
     local binds = {
-        confirm = HasGamepad and Save.Read("keybinds.confirm")[2] or Save.Read("keybinds.confirm")[1]
+        confirm = BindDisplayMode == 1 and Save.Read("keybinds.confirm")[2] or Save.Read("keybinds.confirm")[1]
     }
 
     if not scene.going and not scene.complete then
         love.graphics.printf("Press " .. KeyLabel(binds.confirm) .. " to begin calibration.", 0, 240-8, 640, "center")
     end
     if scene.going then
-        love.graphics.printf("Press any " .. (HasGamepad and "button" or "key") .. " on the fourth beat.\nPress " .. KeyLabel(binds.confirm) .. " to stop.\n\nOffset is " .. math.floor((scene.offset/scene.hits)*1000) .. "ms", 0, 240-16-16, 640, "center")
+        love.graphics.printf("Press any " .. (BindDisplayMode == 1 and "button" or "key") .. " on the fourth beat.\nPress " .. KeyLabel(binds.confirm) .. " to stop.\n\nOffset is " .. math.floor((scene.offset/scene.hits)*1000) .. "ms", 0, 240-16-16, 640, "center")
     end
     if scene.complete then
         if scene.hits == 0 then
