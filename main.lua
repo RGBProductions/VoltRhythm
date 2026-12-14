@@ -31,7 +31,7 @@ require "discord"
 json = require "json"
 texture = require "texture"
 
-Version = (require "version")()
+Version = json.decode(love.filesystem.read("version.json"))
 
 ChargeYield = 200
 XChargeYield = 50
@@ -373,6 +373,7 @@ MissTime = 0
 
 Autoplay = false
 Showcase = false
+TempAutoplay = false
 TempAutoplay = false
 
 GamepadLastAxes = {}
@@ -779,7 +780,6 @@ function love.draw()
     love.graphics.setCanvas()
 
     if SystemSettings.enable_screen_effects then
-        texture.blur(Final, Partial, Bloom, 8, true)
         texture.blur(Final, Partial, Bloom, 8, true)
         love.graphics.setShader(BloomShader)
         BloomShader:send("blurred", Bloom)
