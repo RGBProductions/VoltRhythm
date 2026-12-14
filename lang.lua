@@ -46,7 +46,14 @@ function Localize(str, ...)
         chain[lang] = true
         lang = languages[lang].fallback or "en-US"
     end
-    return format(languages[lang][str] or str, {...})
+    local params = {...}
+    ---@diagnostic disable-next-line: inject-field
+    params.profile = Save.Read("name")
+    if type(params[1]) == "table" then
+        local named = table.remove(params, 1)
+        params = table.merge(params, named)
+    end
+    return format(languages[lang][str] or str, params)
 end
 
 function GetLangName(lang)
