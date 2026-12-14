@@ -80,12 +80,15 @@ function scene.draw()
     love.graphics.draw(songdiskselectText, 320, 32, 0, 2, 2, songdiskselectText:getWidth()/2, 0)
 
     if not scene.disk.unscored and scene.scores then
-        local charge = scene.scores.totalCharge
-        local ocharge = scene.scores.totalOvercharge
-        local xcharge = scene.scores.totalXCharge
-        local chargep = scene.scores.totalCharge / math.max(1,scene.scores.potentialCharge)
-        local ochargep = scene.scores.totalOvercharge / math.max(1,scene.scores.potentialOvercharge)
-        local xchargep = scene.scores.totalXCharge / math.max(1,scene.scores.potentialXCharge)
+        local chargem = scene.scores.totalCharge
+        local ochargem = scene.scores.totalOvercharge
+        local xchargem = scene.scores.totalXCharge
+        local charge = scene.scores.charge
+        local ocharge = scene.scores.overcharge
+        local xcharge = scene.scores.xcharge
+        local chargep = charge / math.max(1,chargem)
+        local ochargep = ocharge / math.max(1,ochargem)
+        local xchargep = xcharge / math.max(1,xchargem)
 
         local chargeTxt = math.floor(charge) .. "¤"
         local ochargeTxt = math.floor(ocharge) .. "¤"
