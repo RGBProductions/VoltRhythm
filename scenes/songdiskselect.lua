@@ -79,7 +79,7 @@ function scene.draw()
     DrawBoxHalfWidth(2, 1, 74, 3)
     love.graphics.draw(songdiskselectText, 320, 32, 0, 2, 2, songdiskselectText:getWidth()/2, 0)
 
-    if not scene.campaign.unscored and scene.scores then
+    if not scene.disk.unscored and scene.scores then
         local charge = scene.scores.totalCharge
         local ocharge = scene.scores.totalOvercharge
         local xcharge = scene.scores.totalXCharge
