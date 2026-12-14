@@ -34,6 +34,7 @@
     "setup_name": "TYPE YOUR PROFILE'S NAME",
     "setup_icon": "PROFILE ICON",
     "setup_confirm": "CONFIRM",
+    "songdisk_no_disks": "- NO DISKS AVAILABLE -",
     "songselect_overvolt": "PRESS {1}",
     "songselect_goback": "GO BACK",
     "songselect_charter": "CHART: {1}",
