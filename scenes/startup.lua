@@ -21,62 +21,22 @@ local opening = {
     {type = "line", text = "Booting from /dev/fd0", duration = 0.1},
     {type = "line", text = "READING SONG DATA AT /dev/fd1", duration = 0},
     {type = "run", func = function()
-        local channels = {}
-        local threads = {}
-        local did = {}
-        local numThreads = 8
-        for i = 1, numThreads do
-            threads[i] = love.thread.newThread("thread/previewloader.lua")
-            channels[i] = {love.thread.getChannel("previewloader"..i.."i"),love.thread.getChannel("previewloader"..i.."o")}
-        end
-        local queue = {}
-        local t = love.timer.getTime()
+        local songs = {}
         for _,song in ipairs(love.filesystem.getDirectoryItems("songs")) do
-            local s,songInfo = pcall(json.decode, love.filesystem.read("songs/"..song.."/info.json"))
-            if s then
-                if queue["songs/"..song.."/"..songInfo.song] == nil  then
-                    queue["songs/"..song.."/"..songInfo.song] = songInfo.songPreview
-                    num = num + 1
-                end
-            end
+            table.insert(songs, "songs/"..song)
         end
         for _,song in ipairs(love.filesystem.getDirectoryItems("custom")) do
-            local s,songInfo = pcall(json.decode, love.filesystem.read("custom/"..song.."/info.json"))
-            if s then
-                if queue["custom/"..song.."/"..songInfo.song] == nil then
-                    queue["custom/"..song.."/"..songInfo.song] = songInfo.songPreview or {}
-                    num = num + 1
-                end
-            end
+            table.insert(songs, "custom/"..song)
         end
-        do
-            local i = 1
-            for path,section in pairs(queue) do
-                channels[i][1]:push({t="gen",p=path,s=section})
-                i = (i%numThreads)+1
-            end
-        end
-        for i = 1, numThreads do
-            threads[i]:start(i)
-        end
-        while done < num and love.timer.getTime()-t < 5 do
-            for i = 1, numThreads do
-                for j = 1, channels[i][2]:getCount() do
-                    local m = channels[i][2]:pop()
-                    did[m[1]] = true
-                    Assets.ManualAddPreview(m[1],m[2])
-                    done = done + 1
-                    if channels[i][1]:getCount() == 0 then
-                        channels[i][1]:push({t="done"})
-                    end
-                end
-            end
+        local complete = false
+        LoadPreviews(songs, function(n,d,m)
+            num = n
+            done = d
+            missed = m
+            complete = true
+        end)
+        while not complete do
             coroutine.yield()
-        end
-        for name,_ in pairs(queue) do
-            if not did[name] then
-                table.insert(missed, name)
-            end
         end
     end},
     {type = "dynamic", func = function()

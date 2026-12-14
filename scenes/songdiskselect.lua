@@ -3,12 +3,18 @@ local scene = {}
 local options = {}
 
 function scene.load(args)
+    SongDisk.LoadCustom()
     StartMenuBGM()
     options = {}
     SongDiskSelectIndex = SongDiskSelectIndex or 1
     CampaignView = CampaignView or 0
     CampaignViewTarget = CampaignViewTarget or 0
     SongDisk.RecalculateScores()
+    if SongDiskSelectIndex > #SongDisk.Disks then
+        SongDiskSelectIndex = 1
+        CampaignView = 0
+        CampaignViewTarget = 0
+    end
     scene.disk = SongDisk.Disks[SongDiskSelectIndex]
     scene.scores = (scene.disk or {}).metrics
     for _,c in ipairs(SongDisk.Disks) do

@@ -135,19 +135,13 @@ function SongDisk.Load(path, songSource)
     SongDisk.Disks[disk.name] = disk
 end
 
-function SongDisk.LoadAll()
-    local items = love.filesystem.getDirectoryItems("songdisk") or {}
-    table.sort(items)
-    for _,itm in ipairs(items) do
-        local s,r = pcall(SongDisk.Load, "songdisk/" .. itm, "songs")
-        if not s then
-            print("Song disk loading failure for " .. itm .. ": " .. r)
-        end
+function SongDisk.LoadCustom()
+    if SongDisk.Disks["CUSTOM"] then
+        local disk = SongDisk.Disks["CUSTOM"]
+        SongDisk.Disks["CUSTOM"] = nil
+        table.remove(SongDisk.Disks, table.index(SongDisk.Disks, disk))
     end
-    if #SongDisk.Disks > 1 then
-        table.insert(SongDisk.Disks, fullLibrary)
-        SongDisk.Disks[fullLibrary.name] = fullLibrary
-    end
+
     local customSongs = love.filesystem.getDirectoryItems("custom")
     if #customSongs > 0 then
         local custom = scaffold("CUSTOM", "images/songdisk/custom.png")
@@ -173,6 +167,22 @@ function SongDisk.LoadAll()
         table.insert(SongDisk.Disks, custom)
         SongDisk.Disks[custom.name] = custom
     end
+end
+
+function SongDisk.LoadAll()
+    local items = love.filesystem.getDirectoryItems("songdisk") or {}
+    table.sort(items)
+    for _,itm in ipairs(items) do
+        local s,r = pcall(SongDisk.Load, "songdisk/" .. itm, "songs")
+        if not s then
+            print("Song disk loading failure for " .. itm .. ": " .. r)
+        end
+    end
+    if #SongDisk.Disks > 1 then
+        table.insert(SongDisk.Disks, fullLibrary)
+        SongDisk.Disks[fullLibrary.name] = fullLibrary
+    end
+    SongDisk.LoadCustom()
 end
 
 local function rescore(disk,song)

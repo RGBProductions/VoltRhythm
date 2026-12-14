@@ -374,7 +374,6 @@ MissTime = 0
 Autoplay = false
 Showcase = false
 TempAutoplay = false
-TempAutoplay = false
 
 GamepadLastAxes = {}
 GamepadAxes = {}
@@ -579,7 +578,7 @@ function love.keypressed(k)
         end
         love.graphics.captureScreenshot(name..(num or "")..".png")
     end
-    if k == "f4" then
+    if k == "f4" and Debug then
         LoadLanguages()
         Borders.Retrieve()
     end
@@ -588,6 +587,15 @@ function love.keypressed(k)
         love.mouse.setRelativeMode(not SystemSettings.use_system_pointer)
         if Cursor and Cursor[2] then
             love.mouse.setCursor(Cursor[2])
+        end
+    end
+    if k == "f6" and Debug then
+        local save = SongDisk.Disks
+        SongDisk.Disks = {}
+        local s,r = pcall(SongDisk.LoadAll)
+        if not s then
+            SongDisk.Disks = save
+            print("Song disk reload failed! " .. r)
         end
     end
     if k == "f11" then
@@ -700,7 +708,79 @@ function PlayNavSound()
     navSound:play()
 end
 
+local previewLoadCo = nil
+local previewCallback = nil
+
+function LoadPreviews(songs, callback)
+    previewCallback = callback
+    previewLoadCo = coroutine.create(function()
+        local num = 0
+        local done = 0
+        local missed = {}
+        local channels = {}
+        local threads = {}
+        local did = {}
+        local numThreads = 8
+        for i = 1, numThreads do
+            threads[i] = love.thread.newThread("thread/previewloader.lua")
+            channels[i] = {love.thread.getChannel("previewloader"..i.."i"),love.thread.getChannel("previewloader"..i.."o")}
+        end
+        local queue = {}
+        local t = love.timer.getTime()
+        for _,song in ipairs(songs) do
+            local s,songInfo = pcall(json.decode, love.filesystem.read(song.."/info.json"))
+            if s then
+                if queue[song.."/"..songInfo.song] == nil  then
+                    queue[song.."/"..songInfo.song] = songInfo.songPreview or {}
+                    num = num + 1
+                end
+            end
+        end
+        do
+            local i = 1
+            for path,section in pairs(queue) do
+                channels[i][1]:push({t="gen",p=path,s=section})
+                i = (i%numThreads)+1
+            end
+        end
+        for i = 1, numThreads do
+            threads[i]:start(i)
+        end
+        while done < num and love.timer.getTime()-t < 5 do
+            for i = 1, numThreads do
+                for j = 1, channels[i][2]:getCount() do
+                    local m = channels[i][2]:pop()
+                    did[m[1]] = true
+                    Assets.ManualAddPreview(m[1],m[2])
+                    done = done + 1
+                    if channels[i][1]:getCount() == 0 then
+                        channels[i][1]:push({t="done"})
+                    end
+                end
+            end
+            coroutine.yield()
+        end
+        for name,_ in pairs(queue) do
+            if not did[name] then
+                table.insert(missed, name)
+            end
+        end
+        if callback then callback(num,done,missed) end
+    end)
+end
+
 function love.update(dt)
+    if previewLoadCo then
+        local s,r = coroutine.resume(previewLoadCo)
+        if not s then
+            print("Preview loading problem: " .. r)
+            previewLoadCo = nil
+            if previewCallback then previewCallback(0,{}) end
+        end
+        if previewLoadCo and coroutine.status(previewLoadCo) == "dead" then
+            previewLoadCo = nil
+        end
+    end
     menuBGMVolume = math.max(0, math.min(1, menuBGMVolume + dt*menuBGMFadeDir))
     menuBGM:setVolume((menuBGMVolume^2)*SystemSettings.bgm_volume)
     navSound:setVolume(SystemSettings.sound_volume*0.75)
