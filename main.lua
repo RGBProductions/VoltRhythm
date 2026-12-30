@@ -1,5 +1,11 @@
 love.graphics.setDefaultFilter("nearest", "nearest")
 
+require "age"
+local ageSuccess, ageRange = Age.GetAgeSignal()
+if not ageSuccess then
+    print("Age range retrieval error: " .. ageRange)
+end
+
 function table.index(t,v)
     for k,n in pairs(t) do
         if n == v then
